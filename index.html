@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gaming Mouse eDPI &amp; Sensitivity Converter</title>
+  <meta name="description" content="Calculate true mouse eDPI, cm/360 turn distance, and convert sensitivity across Valorant, CS2, Apex Legends, Fortnite, and Overwatch 2.">
+  <style>
+    :root { --bg:#0b0f19; --card:#111827; --border:#1f2937; --text:#f3f4f6; --muted:#9ca3af; --accent:#38bdf8; --ok:#34d399; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
+    .wrap { max-width:860px; margin:40px auto; padding:0 20px; }
+    h1 { font-size:1.85rem; margin:0 0 6px; letter-spacing:-0.02em; }
+    .sub { color:var(--muted); margin:0 0 24px; font-size:0.95rem; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:22px; margin-bottom:20px; }
+    .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; }
+    label { display:block; font-size:0.82rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); margin-bottom:6px; font-weight:600; }
+    input, select { width:100%; background:#060911; color:var(--text); border:1px solid #334155; border-radius:8px; padding:10px 12px; font-size:1rem; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+    input:focus, select:focus { outline:none; border-color:var(--accent); }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-top:20px; }
+    .stat { background:#060911; border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
+    .stat-label { font-size:0.78rem; color:var(--muted); text-transform:uppercase; }
+    .stat-val { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:1.55rem; font-weight:700; color:var(--accent); margin-top:2px; }
+    table { width:100%; border-collapse:collapse; margin-top:8px; }
+    th, td { text-align:left; padding:12px 10px; border-bottom:1px solid var(--border); }
+    th { font-size:0.8rem; text-transform:uppercase; color:var(--muted); }
+    td.mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-weight:600; color:var(--ok); }
+    button { background:#1e293b; color:var(--text); border:1px solid #334155; padding:6px 12px; border-radius:6px; font-size:0.82rem; cursor:pointer; }
+    button:hover { border-color:var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>eDPI &amp; Cross-Game Sensitivity Converter</h1>
+    <p class="sub">Convert mouse sensitivity across competitive shooters using exact yaw degrees per count.</p>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="sourceGame">Source Game</label>
+          <select id="sourceGame" onchange="calc()">
+            <option value="valorant">Valorant</option>
+            <option value="cs2">Counter-Strike 2</option>
+            <option value="apex">Apex Legends</option>
+            <option value="fortnite">Fortnite (%)</option>
+            <option value="ow2">Overwatch 2</option>
+            <option value="r6">Rainbow Six Siege</option>
+          </select>
+        </div>
+        <div>
+          <label for="dpi">Mouse DPI</label>
+          <input type="number" id="dpi" value="800" min="50" max="32000" step="50" oninput="calc()">
+        </div>
+        <div>
+          <label for="sens">In-Game Sensitivity</label>
+          <input type="number" id="sens" value="0.35" min="0.001" max="500" step="0.01" oninput="calc()">
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">Effective DPI (eDPI)</div>
+          <div class="stat-val" id="edpiOut">280</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">360° Turn Distance</div>
+          <div class="stat-val" id="cmOut">46.65 cm</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Inches / 360°</div>
+          <div class="stat-val" id="inOut">18.37 in</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:1.15rem;">Converted Sensitivity Values</h2>
+      <table>
+        <thead>
+          <tr><th>Game</th><th>Converted Sensitivity</th><th>Game eDPI</th><th>Action</th></tr>
+        </thead>
+        <tbody id="convBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const games = [
+      { id: "valorant", name: "Valorant", yaw: 0.07, dec: 3 },
+      { id: "cs2", name: "Counter-Strike 2", yaw: 0.022, dec: 3 },
+      { id: "apex", name: "Apex Legends", yaw: 0.022, dec: 3 },
+      { id: "fortnite", name: "Fortnite (%)", yaw: 0.5555, dec: 2 },
+      { id: "ow2", name: "Overwatch 2", yaw: 0.0066, dec: 2 },
+      { id: "r6", name: "Rainbow Six Siege", yaw: 0.005729578, dec: 1 }
+    ];
+
+    function calc() {
+      const srcId = document.getElementById("sourceGame").value;
+      const dpi = Math.max(1, parseFloat(document.getElementById("dpi").value) || 800);
+      const sens = Math.max(0.0001, parseFloat(document.getElementById("sens").value) || 0.35);
+      const src = games.find(g => g.id === srcId);
+
+      const edpi = dpi * sens;
+      const degPerInch = edpi * src.yaw;
+      const in360 = 360 / degPerInch;
+      const cm360 = in360 * 2.54;
+
+      document.getElementById("edpiOut").textContent = Math.round(edpi * 100) / 100;
+      document.getElementById("cmOut").textContent = cm360.toFixed(2) + " cm";
+      document.getElementById("inOut").textContent = in360.toFixed(2) + " in";
+
+      const tbody = document.getElementById("convBody");
+      tbody.innerHTML = "";
+      games.forEach(g => {
+        const targetSens = (sens * src.yaw) / g.yaw;
+        const formatted = targetSens.toFixed(g.dec);
+        const gameEdpi = (targetSens * dpi).toFixed(1);
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${g.name}</td><td class="mono">${formatted}</td><td>${gameEdpi}</td><td><button onclick="navigator.clipboard.writeText('${formatted}');this.textContent='Copied'">Copy</button></td>`;
+        tbody.appendChild(tr);
+      });
+    }
+    calc();
+  </script>
+</body>
+</html>
